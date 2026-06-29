@@ -10,4 +10,11 @@ RUN pip3 install -U -r requirements.txt
 
 ENV PATH="/home/userbot/bin:$PATH"
 
+# Run as non-root user
+RUN useradd -m -s /bin/bash botuser && \
+    cp -r /root/userbot /home/botuser/userbot && \
+    chown -R botuser:botuser /home/botuser/userbot
+USER botuser
+WORKDIR /home/botuser/userbot
+
 CMD ["python3","-m","userbot"]
