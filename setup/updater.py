@@ -1,17 +1,19 @@
 import asyncio
 import difflib
 import shlex
-from typing import Tuple
+from typing import List, Tuple
 import sys
+
+
+def _read_lines(filepath: str) -> List[str]:
+    with open(filepath) as f:
+        return [line.rstrip("\n") for line in f.readlines()]
+
 
 # if any requirements are cahnged then install that requirement
 async def lines_differnce(file1, file2):
-    with open(file1) as f1:
-        lines1 = f1.readlines()
-        lines1 = [line.rstrip("\n") for line in lines1]
-    with open(file2) as f2:
-        lines2 = f2.readlines()
-        lines2 = [line.rstrip("\n") for line in lines2]
+    lines1 = _read_lines(file1)
+    lines2 = _read_lines(file2)
     diff = difflib.unified_diff(
         lines1, lines2, fromfile=file1, tofile=file2, lineterm="", n=0
     )
