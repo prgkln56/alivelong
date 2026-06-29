@@ -1,8 +1,9 @@
 import asyncio
 import difflib
+import re
 import shlex
-from typing import Tuple
 import sys
+from typing import Tuple
 
 # if any requirements are cahnged then install that requirement
 async def lines_differnce(file1, file2):
@@ -37,11 +38,27 @@ async def runcmd(cmd: str) -> Tuple[str, str, int, int]:
     )
 
 
-async def update_requirements(main , test):
+def _is_safe_requirement(req: str) -> bool:
+    """Reject requirements that contain shell metacharacters or pip flags."""
+    req = req.strip()
+    if not req or req.startswith("#"):
+        return False
+    if req.startswith("-") or req.startswith("--"):
+        return False
+    if not re.match(r'^[A-Za-z0-9._\-\[\]]+([><=!~]+[A-Za-z0-9.*]+)?(\s*,\s*[><=!~]+[A-Za-z0-9.*]+)*$', req) and \
+       not re.match(r'^git\+https://github\.com/', req):
+        return False
+    return True
+
+
+async def update_requirements(main, test):
     a, r = await lines_differnce(main, test)
     try:
         for i in a:
-            await runcmd(f"pip install {i}")
+            if not _is_safe_requirement(i):
+                print(f"Skipping suspicious requirement: {i}")
+                continue
+            await runcmd(f"pip install {shlex.quote(i)}")
             print(f"Succesfully installed {i}")
     except Exception as e:
         print(f"Error while installing requirments {str(e)}")
