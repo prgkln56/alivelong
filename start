@@ -1,27 +1,5 @@
 #!/bin/bash
 
-_get_ziplink () {
-    local regex
-    regex='(https?)://github.com/.+/.+'
-    if [[ $UPSTREAM_REPO == "goodcat" ]]
-    then
-        echo "aHR0cHM6Ly9naXRodWIuY29tL3NhbmR5MTcwOS9jYXR1c2VyYm90L2FyY2hpdmUvbWFzdGVyLnppcA==" | base64 -d
-    elif [[ $UPSTREAM_REPO == "badcat" ]]
-    then
-        echo "aHR0cHM6Ly9naXRodWIuY29tL2ppc2FuMDkvY2F0dXNlcmJvdC9hcmNoaXZlL21hc3Rlci56aXA=" | base64 -d
-    elif [[ $UPSTREAM_REPO =~ $regex ]]
-    then
-        if [[ $UPSTREAM_REPO_BRANCH ]]
-        then
-            echo "${UPSTREAM_REPO}/archive/${UPSTREAM_REPO_BRANCH}.zip"
-        else
-            echo "${UPSTREAM_REPO}/archive/master.zip"
-        fi
-    else
-        echo "aHR0cHM6Ly9naXRodWIuY29tL3NhbmR5MTcwOS9jYXR1c2VyYm90L2FyY2hpdmUvbWFzdGVyLnppcA==" | base64 -d
-    fi
-}
-
 _get_repolink () {
     local regex
     local rlink
@@ -41,31 +19,24 @@ _get_repolink () {
     echo "$rlink"
 }
 
+_get_ziplink () {
+    local repolink branch
+    repolink=$(_get_repolink)
+    branch="${UPSTREAM_REPO_BRANCH:-master}"
+    echo "${repolink}/archive/${branch}.zip"
+}
+
 
 _run_python_code() {
     python3${pVer%.*} -c "$1"
 }
 
-_run_catpack_git() {
+_init_git_repo() {
+    local repo_url="$1"
+    local branch="${2:-master}"
     $(_run_python_code 'from git import Repo
-import sys
-
-OFFICIAL_UPSTREAM_REPO = "https://github.com/Mr-confused/nekopack"
-ACTIVE_BRANCH_NAME = "master"
-
-repo = Repo.init()
-origin = repo.create_remote("temponame", OFFICIAL_UPSTREAM_REPO)
-origin.fetch()
-repo.create_head(ACTIVE_BRANCH_NAME, origin.refs[ACTIVE_BRANCH_NAME])
-repo.heads[ACTIVE_BRANCH_NAME].checkout(True) ')
-}
-
-_run_cat_git() {
-    local repolink=$(_get_repolink)
-    $(_run_python_code 'from git import Repo
-import sys
-OFFICIAL_UPSTREAM_REPO="'$repolink'"
-ACTIVE_BRANCH_NAME = "'$UPSTREAM_REPO_BRANCH'" or "master"
+OFFICIAL_UPSTREAM_REPO = "'"$repo_url"'"
+ACTIVE_BRANCH_NAME = "'"$branch"'"
 repo = Repo.init()
 origin = repo.create_remote("temponame", OFFICIAL_UPSTREAM_REPO)
 origin.fetch()
@@ -84,9 +55,9 @@ _set_bot () {
     echo "Done"
     echo "  Cleaning ..."
     rm -rf "$zippath"
-    _run_catpack_git
+    _init_git_repo "https://github.com/Mr-confused/nekopack" "master"
     cd $CATPATH
-    _run_cat_git
+    _init_git_repo "$(_get_repolink)" "${UPSTREAM_REPO_BRANCH:-master}"
     python3 ../setup/updater.py ../requirements.txt requirements.txt
     chmod -R 755 bin
     echo "    Starting CatUserBot    "
